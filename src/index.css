@@ -1,0 +1,391 @@
+@import '@fontsource-variable/inter';
+@import '@fontsource-variable/plus-jakarta-sans';
+@import '@fontsource-variable/jetbrains-mono';
+@import 'tailwindcss';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ------------------------------------------------------------------ */
+/* CyberShield AI design tokens                                        */
+/* Surfaces/text are CSS variables so light mode can swap them.        */
+/* ------------------------------------------------------------------ */
+:root {
+  --canvas: #060a14;
+  --bg: #080d19;
+  --bg-2: #0b1222;
+  --surface: #0d1526;
+  --surface-2: #111a2e;
+  --surface-3: #162138;
+  --line: rgba(148, 170, 210, 0.11);
+  --line-strong: rgba(148, 170, 210, 0.2);
+  --tx: #eef2fa;
+  --tx-2: #a9b6cc;
+  --tx-3: #75849e;
+  --tx-meta: #63728c;
+  --grid-dot: rgba(120, 150, 230, 0.07);
+  --shadow: 0 1px 0 rgba(255, 255, 255, 0.035) inset, 0 18px 40px -24px rgba(0, 0, 0, 0.75);
+  --panel-bg: linear-gradient(180deg, rgba(22, 33, 58, 0.72), rgba(13, 21, 38, 0.72));
+  color-scheme: dark;
+}
+
+/* public pages are always presented on the dark product theme */
+.force-dark {
+  --canvas: #060a14;
+  --bg: #080d19;
+  --bg-2: #0b1222;
+  --surface: #0d1526;
+  --surface-2: #111a2e;
+  --surface-3: #162138;
+  --line: rgba(148, 170, 210, 0.11);
+  --line-strong: rgba(148, 170, 210, 0.2);
+  --tx: #eef2fa;
+  --tx-2: #a9b6cc;
+  --tx-3: #75849e;
+  --tx-meta: #63728c;
+  --grid-dot: rgba(120, 150, 230, 0.07);
+  --shadow: 0 1px 0 rgba(255, 255, 255, 0.035) inset, 0 18px 40px -24px rgba(0, 0, 0, 0.75);
+  --panel-bg: linear-gradient(180deg, rgba(22, 33, 58, 0.72), rgba(13, 21, 38, 0.72));
+  color-scheme: dark;
+}
+
+html:not(.dark) {
+  --canvas: #eef2f9;
+  --bg: #f3f6fb;
+  --bg-2: #e9eef7;
+  --surface: #ffffff;
+  --surface-2: #f6f8fc;
+  --surface-3: #edf1f8;
+  --line: rgba(30, 50, 90, 0.11);
+  --line-strong: rgba(30, 50, 90, 0.2);
+  --tx: #0b1324;
+  --tx-2: #38475f;
+  --tx-3: #5d6c85;
+  --tx-meta: #6b7a92;
+  --grid-dot: rgba(40, 70, 120, 0.09);
+  --shadow: 0 1px 2px rgba(16, 24, 40, 0.05), 0 12px 30px -18px rgba(16, 24, 40, 0.22);
+  --panel-bg: linear-gradient(180deg, #ffffff, #fbfcfe);
+  color-scheme: light;
+}
+
+@theme {
+  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-display: 'Plus Jakarta Sans Variable', 'Inter Variable', ui-sans-serif, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, SFMono-Regular, monospace;
+
+  --color-canvas: var(--canvas);
+  --color-bg: var(--bg);
+  --color-bg-2: var(--bg-2);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-tx: var(--tx);
+  --color-tx-2: var(--tx-2);
+  --color-tx-3: var(--tx-3);
+  --color-meta: var(--tx-meta);
+
+  --color-cyan: #22d3ee;
+  --color-teal: #2dd4bf;
+  --color-iblue: #3b82f6;
+  --color-indigo: #6366f1;
+  --color-violet: #8b5cf6;
+  --color-amber: #f59e0b;
+
+  --color-email: #4f8dff;
+  --color-voice: #9d7cff;
+  --color-doc: #f5b04c;
+  --color-xmodal: #22d3ee;
+  --color-fin: #38bdf8;
+  --color-agent: #a78bfa;
+  --color-evidence: #34d3a0;
+
+  --color-critical: #f4566b;
+  --color-high: #f59e57;
+  --color-warn: #eccb62;
+  --color-ok: #34d3a0;
+  --color-info: #7aa2ff;
+
+  --radius-panel: 14px;
+
+  --animate-scan: scan 2.6s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+  --animate-pulse-soft: pulse-soft 2.4s ease-in-out infinite;
+  --animate-dash: dash 1.2s linear infinite;
+  --animate-shimmer: shimmer 1.6s linear infinite;
+
+  @keyframes scan {
+    0% { transform: translateY(0%); opacity: 0; }
+    8% { opacity: 1; }
+    92% { opacity: 1; }
+    100% { transform: translateY(100%); opacity: 0; }
+  }
+  @keyframes pulse-soft {
+    0%, 100% { opacity: 0.55; }
+    50% { opacity: 1; }
+  }
+  @keyframes dash {
+    to { stroke-dashoffset: -20; }
+  }
+  @keyframes shimmer {
+    from { background-position: -200% 0; }
+    to { background-position: 200% 0; }
+  }
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    background: var(--canvas);
+    color: var(--tx);
+    font-family: var(--font-sans);
+    font-feature-settings: 'cv11', 'ss01', 'ss03';
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+  ::selection {
+    background: rgba(34, 211, 238, 0.28);
+  }
+  :focus-visible {
+    outline: 2px solid #22d3ee;
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--line-strong) transparent;
+  }
+  *::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  *::-webkit-scrollbar-thumb {
+    background: var(--line-strong);
+    border-radius: 8px;
+    border: 2px solid transparent;
+    background-clip: content-box;
+  }
+  button {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: not-allowed;
+  }
+}
+
+@layer components {
+  .panel {
+    background: var(--panel-bg);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-panel);
+    box-shadow: var(--shadow);
+    backdrop-filter: blur(8px);
+  }
+  .panel-flat {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-panel);
+  }
+  .hairline {
+    border-color: var(--line);
+  }
+  .eyebrow {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--tx-meta);
+  }
+  .num {
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: 'tnum';
+  }
+  .dot-grid {
+    background-image: radial-gradient(var(--grid-dot) 1px, transparent 1px);
+    background-size: 18px 18px;
+  }
+  .coord-grid {
+    background-image:
+      linear-gradient(var(--grid-dot) 1px, transparent 1px),
+      linear-gradient(90deg, var(--grid-dot) 1px, transparent 1px);
+    background-size: 56px 56px;
+  }
+  .skeleton {
+    background: linear-gradient(90deg, var(--surface-2) 0%, var(--surface-3) 50%, var(--surface-2) 100%);
+    background-size: 200% 100%;
+    animation: var(--animate-shimmer);
+    border-radius: 6px;
+  }
+  .glow-cyan {
+    background: radial-gradient(closest-side, rgba(34, 211, 238, 0.16), transparent);
+  }
+  .text-gradient-brand {
+    background: linear-gradient(100deg, #f1f5fc 10%, #9fe9f7 55%, #8aa8ff 95%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  html:not(.dark) .text-gradient-brand {
+    background: linear-gradient(100deg, #0c1424 10%, #0e7f95 55%, #3557c9 95%);
+    -webkit-background-clip: text;
+    background-clip: text;
+  }
+}
+
+/* Reduced motion — app-level toggle + OS preference */
+.reduce-motion *,
+.reduce-motion *::before,
+.reduce-motion *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}
+
+/* Density */
+.density-compact .panel {
+  border-radius: 10px;
+}
+
+/* WaveSurfer region labels */
+.ws-region-label {
+  font: 500 10px var(--font-mono);
+  color: #f1f5fc;
+  padding: 2px 5px;
+  letter-spacing: 0.04em;
+}
+
+/* Flowing dashes for animated data paths (SVG) */
+@keyframes flow {
+  to {
+    stroke-dashoffset: -40;
+  }
+}
+.flow {
+  animation: flow 1.6s linear infinite;
+}
+.flow-fast {
+  animation-duration: 0.9s;
+}
+@keyframes scanline {
+  0% { transform: translateY(-10%); opacity: 0; }
+  10% { opacity: 1; }
+  90% { opacity: 1; }
+  100% { transform: translateY(110%); opacity: 0; }
+}
+.scanline {
+  animation: scanline 2.4s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+@keyframes breathe {
+  0%, 100% { opacity: 0.5; }
+  50% { opacity: 1; }
+}
+.breathe {
+  animation: breathe 2.4s ease-in-out infinite;
+}
+
+@layer components {
+  .input {
+    height: 2.25rem;
+    width: 100%;
+    border-radius: 0.5rem;
+    border: 1px solid var(--line);
+    background: var(--bg-2);
+    padding: 0 0.75rem;
+    font-size: 13px;
+    color: var(--tx);
+    outline: none;
+    transition: border-color 0.15s;
+  }
+  .input:focus {
+    border-color: color-mix(in oklab, var(--color-cyan) 60%, transparent);
+  }
+  .input::placeholder {
+    color: var(--tx-3);
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Redesign utilities                                                  */
+/* ------------------------------------------------------------------ */
+@layer components {
+  .app-bg {
+    background:
+      radial-gradient(1200px 600px at 85% -10%, rgba(59, 130, 246, 0.09), transparent 60%),
+      radial-gradient(900px 520px at -10% 110%, rgba(139, 92, 246, 0.07), transparent 60%),
+      var(--canvas);
+  }
+  html:not(.dark) .app-bg {
+    background: radial-gradient(1200px 600px at 85% -10%, rgba(59, 130, 246, 0.07), transparent 60%), var(--canvas);
+  }
+  .glass {
+    background: var(--panel-bg);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-panel);
+    box-shadow: var(--shadow);
+  }
+  .soft {
+    background: color-mix(in oklab, var(--surface-2) 70%, transparent);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+  }
+  .section-title {
+    font-family: var(--font-display);
+    font-size: 14px;
+    font-weight: 650;
+    letter-spacing: -0.01em;
+    color: var(--tx);
+  }
+  .label {
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--tx-3);
+  }
+  .hl-ring {
+    box-shadow:
+      0 0 0 1px color-mix(in oklab, var(--color-cyan) 55%, transparent),
+      0 0 24px -6px color-mix(in oklab, var(--color-cyan) 45%, transparent);
+  }
+  .text-gradient-accent {
+    background: linear-gradient(95deg, #67e8f9 0%, #60a5fa 45%, #a78bfa 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+}
+@keyframes orbit {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.orbit {
+  animation: orbit 40s linear infinite;
+  transform-origin: center;
+  transform-box: fill-box;
+}
+.orbit-rev {
+  animation: orbit 60s linear infinite reverse;
+  transform-origin: center;
+  transform-box: fill-box;
+}
+@keyframes ping-soft {
+  0% { transform: scale(1); opacity: 0.55; }
+  100% { transform: scale(1.9); opacity: 0; }
+}
+.ping-soft {
+  animation: ping-soft 2.4s cubic-bezier(0, 0, 0.2, 1) infinite;
+  transform-origin: center;
+  transform-box: fill-box;
+}
