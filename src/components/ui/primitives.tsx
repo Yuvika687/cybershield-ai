@@ -7,7 +7,7 @@ type Variant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'outline' | 'succe
 type Size = 'xs' | 'sm' | 'md' | 'lg'
 const VARIANT: Record<Variant, string> = {
   primary:
-    'bg-[linear-gradient(180deg,#38dcf3,#1fb8d8)] text-[#03131b] font-semibold shadow-[0_0_0_1px_rgba(34,211,238,.45),0_6px_18px_-8px_rgba(34,211,238,.5),inset_0_1px_0_rgba(255,255,255,.3)] hover:brightness-110',
+    'btn-shine bg-[linear-gradient(180deg,#38dcf3,#1fb8d8)] text-[#03131b] font-semibold shadow-[0_0_0_1px_rgba(34,211,238,.45),0_6px_18px_-8px_rgba(34,211,238,.5),inset_0_1px_0_rgba(255,255,255,.3)] hover:brightness-110',
   secondary: 'bg-surface-3/80 text-tx border border-line-strong hover:border-cyan/30 hover:bg-surface-3',
   outline: 'border border-line-strong text-tx-2 hover:text-tx hover:border-cyan/50 bg-transparent',
   ghost: 'text-tx-2 hover:text-tx hover:bg-surface-3/70',
@@ -66,7 +66,7 @@ export function IconButton({ label, className, children, active, ...rest }: Butt
 /* ------------------------------ Panel ------------------------------- */
 export function Panel({ className, children, glow, ...rest }: HTMLAttributes<HTMLDivElement> & { glow?: string }) {
   return (
-    <div className={cn('panel relative overflow-hidden', className)} {...rest}>
+    <div className={cn('panel spotlight relative overflow-hidden', className)} {...rest}>
       {glow && <div aria-hidden className="pointer-events-none absolute -top-24 left-1/2 h-48 w-2/3 -translate-x-1/2 rounded-full opacity-[.10] blur-3xl" style={{ background: glow }} />}
       {children}
     </div>
@@ -119,7 +119,7 @@ export function Segmented<T extends string>({ value, onChange, options, size = '
 }) {
   const id = layoutId ?? `seg-${options.map((o) => o.value).join('')}`
   return (
-    <div role="tablist" className={cn('inline-flex items-center rounded-lg border border-line bg-bg-2 p-0.5', className)}>
+    <div role="tablist" className={cn('inline-flex items-center rounded-xl border border-line bg-white/[.03] p-0.5 backdrop-blur', className)}>
       {options.map((o) => {
         const active = o.value === value
         return (
@@ -131,7 +131,7 @@ export function Segmented<T extends string>({ value, onChange, options, size = '
             onClick={() => onChange(o.value)}
             className={cn('relative inline-flex items-center gap-1.5 rounded-md font-medium transition-colors', size === 'xs' ? 'h-6 px-2 text-[11px]' : 'h-7 px-2.5 text-[12px]', active ? 'text-tx' : 'text-tx-3 hover:text-tx-2')}
           >
-            {active && <motion.span layoutId={id} className="absolute inset-0 rounded-md border border-line-strong bg-surface-3" transition={{ type: 'spring', stiffness: 500, damping: 40 }} />}
+            {active && <motion.span layoutId={id} className="tab-pill absolute inset-0 rounded-lg" transition={{ type: 'spring', stiffness: 500, damping: 40 }} />}
             <span className="relative inline-flex items-center gap-1.5">
               {o.icon}
               {o.label}
@@ -153,7 +153,7 @@ export function Tabs<T extends string>({ value, onChange, tabs, className }: { v
           <button key={t.value} role="tab" aria-selected={active} onClick={() => onChange(t.value)} className={cn('relative -mb-px inline-flex h-9 items-center gap-2 px-3 text-[12.5px] font-medium transition-colors', active ? 'text-tx' : 'text-tx-3 hover:text-tx-2')}>
             {t.label}
             {t.count != null && <span className="num rounded bg-surface-3 px-1.5 text-[10.5px] text-tx-3">{t.count}</span>}
-            {active && <motion.span layoutId={`tabs-${tabs.map((x) => x.value).join('')}`} className="absolute inset-x-2 -bottom-px h-[2px] rounded-full bg-cyan" />}
+            {active && <motion.span layoutId={`tabs-${tabs.map((x) => x.value).join('')}`} className="absolute inset-x-2 -bottom-px h-[2px] rounded-full bg-[linear-gradient(90deg,#22d3ee,#8b5cf6)] shadow-[0_0_12px_#22d3ee]" />}
           </button>
         )
       })}
@@ -165,8 +165,14 @@ export function Tabs<T extends string>({ value, onChange, tabs, className }: { v
 export function EmptyState({ icon, title, detail, action, className }: { icon?: ReactNode; title: string; detail?: ReactNode; action?: ReactNode; className?: string }) {
   return (
     <div className={cn('flex flex-col items-center justify-center gap-2 px-6 py-10 text-center', className)}>
-      {icon && <div className="mb-1 grid size-10 place-items-center rounded-xl border border-line bg-surface-2 text-tx-3">{icon}</div>}
-      <div className="text-[13px] font-medium text-tx-2">{title}</div>
+      {icon && (
+        <div className="relative mb-2 grid size-14 place-items-center">
+          <span className="ping-soft absolute inset-0 rounded-2xl border border-cyan/25" />
+          <span className="absolute inset-0 rounded-2xl bg-[radial-gradient(circle,rgba(34,211,238,.16),transparent_70%)]" />
+          <div className="relative grid size-12 place-items-center rounded-2xl border border-white/10 bg-white/[.04] text-cyan shadow-[inset_0_1px_0_rgba(255,255,255,.1)]">{icon}</div>
+        </div>
+      )}
+      <div className="text-[14px] font-semibold text-tx">{title}</div>
       {detail && <div className="max-w-sm text-[12px] leading-relaxed text-tx-3">{detail}</div>}
       {action && <div className="mt-2">{action}</div>}
     </div>

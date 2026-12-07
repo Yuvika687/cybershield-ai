@@ -13,6 +13,7 @@ import { SPEC_REGISTRY } from '@/domain/world'
 import type { CampaignStatus, Modality } from '@/domain/types'
 import { C, SEVERITY_COLOR } from '@/lib/theme'
 import { cn, formatDateTime, formatINR } from '@/lib/utils'
+import { PageHero } from '@/components/ui/PageTabs'
 
 type Sort = 'loss' | 'prob' | 'recent'
 const STATUS: (CampaignStatus | 'all')[] = ['all', 'awaiting-approval', 'investigating', 'monitoring', 'contained', 'closed']
@@ -105,16 +106,22 @@ export default function Investigations() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-end gap-3">
-        <div className="min-w-0 flex-1">
-          <h1 className="font-display text-[26px] font-bold tracking-[-0.02em]">Investigations</h1>
-          <p className="mt-0.5 text-[13px] text-tx-3">Each investigation groups related voice, email and document evidence into one case.</p>
-        </div>
-        <SampleMenu />
-        <Button variant="primary" icon={<Plus size={14} />} onClick={() => nav('/investigations/new')}>
-          Create investigation
-        </Button>
-      </div>
+      <PageHero
+        icon={Network}
+        accent="#7aa2ff"
+        eyebrow="Unified Campaign Objects"
+        title="Investigations"
+        sub="Each investigation groups related voice, email and document evidence into one case, with its risk and response."
+        meta={<span className="inline-flex items-center gap-2 rounded-full border border-line bg-white/[.03] px-2.5 py-0.5 font-mono text-[11.5px] text-tx-2">{campaigns.length} case{campaigns.length === 1 ? '' : 's'} in workspace</span>}
+        right={
+          <>
+            <SampleMenu />
+            <Button variant="primary" icon={<Plus size={14} />} onClick={() => nav('/investigations/new')}>
+              Create investigation
+            </Button>
+          </>
+        }
+      />
 
       <div className="flex flex-wrap items-center gap-2">
         <div className="mr-2 flex rounded-xl border border-line bg-surface/50 p-0.5">

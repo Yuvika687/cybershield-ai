@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import { motion } from 'motion/react'
 import { Check, CircleHelp, X } from 'lucide-react'
 import { validateMrzLine2 } from '@/domain/mrz'
@@ -31,41 +31,100 @@ export function Stage({ children, zoom, rot, pan, setPan, className }: { childre
   )
 }
 
+/** Forensic overlay: dims the document except the suspicious regions, marks each with
+ * corner brackets and a numbered pin, and reveals the label on hover or selection. */
 export function Overlay({ doc, opacity, kinds, selected, onSelect, mode }: { doc: DocumentAnalysis; opacity: number; kinds: DocRegion['kind'][]; selected: string | null; onSelect: (id: string) => void; mode: 'heat' | 'boxes' }) {
   const regions = doc.regions.filter((r) => kinds.includes(r.kind))
+  const [hover, setHover] = useState<string | null>(null)
+  const pad = 6
+  const heatColor = (s: number) => (s > 0.7 ? '#ff2d55' : s > 0.55 ? '#ff8a3d' : '#ffc94d')
+  const bracket = (r: DocRegion) => {
+    const x0 = r.x - pad, y0 = r.y - pad, x1 = r.x + r.w + pad, y1 = r.y + r.h + pad
+    const L = Math.min(22, (x1 - x0) / 3, (y1 - y0) / 3)
+    return `M${x0} ${y0 + L}V${y0}H${x0 + L} M${x1 - L} ${y0}H${x1}V${y0 + L} M${x1} ${y1 - L}V${y1}H${x1 - L} M${x0 + L} ${y1}H${x0}V${y1 - L}`
+  }
   return (
-    <svg viewBox="0 0 1000 620" className="absolute inset-0 h-full w-full">
+    <svg viewBox="0 0 1000 620" className="absolute inset-0 h-full w-full" onPointerLeave={() => setHover(null)}>
       <defs>
-        {regions.map((r) => (
-          <radialGradient key={r.id} id={`heat-${r.id}`}>
-            <stop offset="0" stopColor={r.score > 0.7 ? '#ff2d55' : r.score > 0.55 ? '#ff9f43' : '#ffd166'} stopOpacity={0.95} />
-            <stop offset="0.6" stopColor={r.score > 0.7 ? '#ff2d55' : '#ff9f43'} stopOpacity={0.35} />
-            <stop offset="1" stopColor="#ff9f43" stopOpacity={0} />
-          </radialGradient>
-        ))}
-        <filter id="heat-blur">
-          <feGaussianBlur stdDeviation="14" />
-        </filter>
-      </defs>
-      {mode === 'heat' && (
-        <g style={{ mixBlendMode: 'multiply' }} opacity={opacity} filter="url(#heat-blur)">
+        <mask id="doc-focus">
+          <rect width="1000" height="620" fill="white" />
           {regions.map((r) => (
-            <motion.ellipse key={r.id} cx={r.x + r.w / 2} cy={r.y + r.h / 2} rx={r.w / 2 + 30} ry={r.h / 2 + 30} fill={`url(#heat-${r.id})`} initial={{ opacity: 0 }} animate={{ opacity: r.score }} transition={{ duration: 0.8 }} />
+            <rect key={r.id} x={r.x - pad} y={r.y - pad} width={r.w + pad * 2} height={r.h + pad * 2} rx={8} fill="black" />
           ))}
-        </g>
-      )}
+        </mask>
+        {regions.map((r) => (
+          <clipPath key={r.id} id={`clip-${r.id}`}>
+            <rect x={r.x - pad} y={r.y - pad} width={r.w + pad * 2} height={r.h + pad * 2} rx={8} />
+          </clipPath>
+        ))}
+        <filter id="doc-glow" x="-20%" y="-20%" width="140%" height="140%">
+          <feGaussianBlur stdDeviation="4" result="b" />
+          <feMerge>
+            <feMergeNode in="b" />
+            <feMergeNode in="SourceGraphic" />
+          </feMerge>
+        </filter>
+        <linearGradient id="doc-scan" x1="0" x2="0" y1="0" y2="1">
+          <stop offset="0" stopColor="#22d3ee" stopOpacity="0" />
+          <stop offset="1" stopColor="#22d3ee" stopOpacity=".55" />
+        </linearGradient>
+      </defs>
+
+      {/* focus veil: everything except the flagged regions is dimmed */}
+      <motion.rect width="1000" height="620" fill="#030712" mask="url(#doc-focus)" initial={{ opacity: 0 }} animate={{ opacity: mode === 'heat' ? 0.42 * opacity + 0.08 : 0.18 }} transition={{ duration: 0.6 }} />
+
+      {/* one-time scan sweep */}
+      <motion.g initial={{ y: -80, opacity: 1 }} animate={{ y: 680, opacity: 0 }} transition={{ duration: 1.4, ease: 'easeInOut' }}>
+        <rect x="0" y="0" width="1000" height="80" fill="url(#doc-scan)" />
+        <rect x="0" y="79" width="1000" height="2" fill="#67e8f9" />
+      </motion.g>
+
       {regions.map((r, i) => {
         const sel = r.id === selected
+        const hov = r.id === hover
         const c = KIND_COLOR[r.kind]
+        const show = sel || hov
+        const label = `${r.label} · ${Math.round(r.score * 100)}%`
+        const chipW = label.length * 8.6 + 26
+        const chipX = Math.min(r.x - pad, 1000 - chipW - 4)
+        const chipY = r.y - pad - 34 < 4 ? r.y + r.h + pad + 8 : r.y - pad - 34
         return (
-          <g key={r.id} className="cursor-pointer" onClick={() => onSelect(r.id)}>
-            <motion.rect x={r.x} y={r.y} width={r.w} height={r.h} rx={6} fill={sel ? `${c}22` : 'transparent'} stroke={c} strokeWidth={sel ? 4 : 2.5} strokeDasharray={sel ? undefined : '10 6'} initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: mode === 'boxes' || sel ? 1 : opacity }} transition={{ delay: 0.15 + i * 0.12 }} style={{ transformOrigin: `${r.x + r.w / 2}px ${r.y + r.h / 2}px` }} />
-            <motion.g initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.3 + i * 0.12 }}>
-              <rect x={r.x} y={Math.max(0, r.y - 28)} width={r.label.length * 10.5 + 56} height={24} rx={4} fill={c} />
-              <text x={r.x + 8} y={Math.max(17, r.y - 11)} fontSize={15} fontWeight={700} fill="#060910" fontFamily="JetBrains Mono Variable, monospace">
-                {r.label} {r.score.toFixed(2)}
+          <g key={r.id} className="cursor-pointer" onClick={() => onSelect(r.id)} onPointerEnter={() => setHover(r.id)}>
+            {/* thermal heat inside the region */}
+            {mode === 'heat' && (
+              <g clipPath={`url(#clip-${r.id})`}>
+                <motion.rect
+                  x={r.x - pad}
+                  y={r.y - pad}
+                  width={r.w + pad * 2}
+                  height={r.h + pad * 2}
+                  fill={heatColor(r.score)}
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: [0.1, 0.22, 0.1].map((v) => v * opacity * (0.6 + r.score)) }}
+                  transition={{ duration: 2.4, repeat: Infinity, delay: 0.4 + i * 0.15 }}
+                />
+              </g>
+            )}
+            {/* hit area + selected outline */}
+            <rect x={r.x - pad} y={r.y - pad} width={r.w + pad * 2} height={r.h + pad * 2} rx={8} fill="transparent" stroke={show ? c : 'transparent'} strokeWidth={1.5} strokeDasharray={sel ? undefined : '5 5'} className={sel ? '' : 'flow'} />
+            <motion.path d={bracket(r)} fill="none" stroke={c} strokeWidth={sel ? 4 : 3} strokeLinecap="round" filter="url(#doc-glow)" initial={{ pathLength: 0, opacity: 0 }} animate={{ pathLength: 1, opacity: 1 }} transition={{ duration: 0.6, delay: 0.5 + i * 0.12 }} />
+            {/* numbered pin */}
+            <motion.g initial={{ scale: 0, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: 'spring', stiffness: 380, damping: 18, delay: 0.7 + i * 0.12 }} style={{ transformOrigin: `${r.x + r.w + pad}px ${r.y - pad}px` }}>
+              <circle cx={r.x + r.w + pad} cy={r.y - pad} r={show ? 15 : 12} fill={c} stroke="#06101a" strokeWidth={3} />
+              <text x={r.x + r.w + pad} y={r.y - pad + 5} textAnchor="middle" fontSize={14} fontWeight={800} fill="#06101a" fontFamily="Inter Variable, sans-serif">
+                {i + 1}
               </text>
             </motion.g>
+            {/* label chip on hover / selection */}
+            {show && (
+              <motion.g initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.18 }} style={{ pointerEvents: 'none' }}>
+                <rect x={chipX} y={chipY} width={chipW} height={28} rx={14} fill="rgba(6,10,20,.88)" stroke={c} strokeWidth={1.5} />
+                <circle cx={chipX + 14} cy={chipY + 14} r={4} fill={c} />
+                <text x={chipX + 24} y={chipY + 19} fontSize={14} fontWeight={600} fill="#eef6ff" fontFamily="Inter Variable, sans-serif">
+                  {label}
+                </text>
+              </motion.g>
+            )}
           </g>
         )
       })}

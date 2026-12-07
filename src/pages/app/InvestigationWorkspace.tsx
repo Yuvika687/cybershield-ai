@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { AnimatePresence, motion } from 'motion/react'
 import { toast } from 'sonner'
-import { ArrowLeft, ChevronDown, Globe2, LayoutList, Loader2, Plus, Share2, Sparkles, Waypoints } from 'lucide-react'
+import { ArrowLeft, ChevronDown, FolderSearch, Globe2, LayoutList, Loader2, Plus, Share2, Sparkles, Waypoints } from 'lucide-react'
 import { ThreatIntelView } from '@/components/investigation/ThreatIntelView'
 import { CampaignTimeline } from '@/components/viz/CampaignTimeline'
 import { Constellation, toConstellation } from '@/components/viz/Constellation'
@@ -17,6 +17,7 @@ import { MODALITIES, type DetectionEvent, type Modality } from '@/domain/types'
 import type { UploadedFile } from '@/lib/upload'
 import { C, ENTITY_COLOR, MOD_COLOR, MOD_LABEL, REPUTATION_COLOR, SEVERITY_COLOR } from '@/lib/theme'
 import { cn, formatDateTime, formatINR, formatPct } from '@/lib/utils'
+import { PageHero } from '@/components/ui/PageTabs'
 
 type Tab = 'overview' | 'timeline' | 'intel'
 
@@ -52,11 +53,16 @@ export default function InvestigationDetail() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-start gap-4">
-        <button onClick={() => nav('/investigations')} aria-label="All investigations" className="mt-1 grid size-9 place-items-center rounded-full border border-line text-tx-3 hover:border-line-strong hover:text-tx">
-          <ArrowLeft size={16} />
-        </button>
-        <div className="min-w-0 flex-1">
+      <button onClick={() => nav('/investigations')} className="-mb-2 inline-flex items-center gap-1.5 text-[12.5px] text-tx-3 transition-colors hover:text-tx">
+        <ArrowLeft size={14} /> All investigations
+      </button>
+      <PageHero
+        icon={FolderSearch}
+        accent={risk?.assessed ? SEVERITY_COLOR[risk.severity] : '#22d3ee'}
+        eyebrow={`Investigation · ${campaign.id}`}
+        title={campaign.name}
+        sub={campaign.summary}
+        meta={
           <div className="flex flex-wrap items-center gap-2">
             <span className="font-mono text-[12.5px] text-cyan">{campaign.id}</span>
             <CampaignStatusPill s={campaign.status} />
@@ -68,22 +74,22 @@ export default function InvestigationDetail() {
               </span>
             )}
           </div>
-          <h1 className="mt-1 font-display text-[24px] font-bold tracking-[-0.02em]">{campaign.name}</h1>
-          <p className="mt-0.5 text-[13px] text-tx-3">{campaign.summary}</p>
-        </div>
-        <div className="flex gap-2">
-          <Link to={`/graph/${campaign.id}`}>
-            <Button variant="primary" icon={<Share2 size={14} />}>
-              Correlation graph
-            </Button>
-          </Link>
-          <Link to="/response">
-            <Button variant="secondary" icon={<Sparkles size={14} />}>
-              AI response
-            </Button>
-          </Link>
-        </div>
-      </div>
+        }
+        right={
+          <>
+            <Link to={`/graph/${campaign.id}`}>
+              <Button variant="primary" icon={<Share2 size={14} />}>
+                Correlation graph
+              </Button>
+            </Link>
+            <Link to="/response">
+              <Button variant="secondary" icon={<Sparkles size={14} />}>
+                AI response
+              </Button>
+            </Link>
+          </>
+        }
+      />
 
       <div className="flex gap-1 border-b border-line">
         {(

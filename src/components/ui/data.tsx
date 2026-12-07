@@ -256,14 +256,15 @@ export function LiveDot({ color = C.ok, className }: { color?: string; className
 
 export function StatTile({ label, value, sub, icon, accent = C.cyan, spark, className, onClick }: { label: string; value: ReactNode; sub?: ReactNode; icon?: ReactNode; accent?: string; spark?: number[]; className?: string; onClick?: () => void }) {
   return (
-    <div onClick={onClick} className={cn('group relative min-w-0 overflow-hidden px-4 py-3.5', onClick && 'cursor-pointer', className)}>
+    <div onClick={onClick} className={cn('panel spotlight group relative min-w-0 overflow-hidden rounded-2xl px-4 py-3.5 transition-[transform,box-shadow] duration-300 hover:-translate-y-0.5', onClick && 'cursor-pointer', className)}>
+      <div aria-hidden className="pointer-events-none absolute -right-16 -top-16 size-44 opacity-30 transition-opacity duration-500 group-hover:opacity-70" style={{ background: `radial-gradient(closest-side, color-mix(in oklab, ${accent} 55%, transparent), transparent)` }} />
       <div className="flex items-center gap-2">
-        {icon && <span style={{ color: accent }}>{icon}</span>}
+        {icon && <span className="grid size-7 place-items-center rounded-lg" style={{ color: accent, background: `color-mix(in oklab, ${accent} 14%, transparent)` }}>{icon}</span>}
         <span className="eyebrow truncate">{label}</span>
       </div>
       <div className="mt-2 flex items-end justify-between gap-2">
         <div className="min-w-0">
-          <div className="num font-display text-[24px] font-semibold leading-none tracking-[-0.02em] text-tx">{value}</div>
+          <div className="num font-display text-[26px] font-bold leading-none tracking-[-0.03em] text-tx">{value}</div>
           {sub && <div className="mt-1.5 truncate text-[11.5px] text-tx-3">{sub}</div>}
         </div>
         {spark && <Sparkline data={spark} color={accent} width={84} height={30} />}

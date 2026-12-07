@@ -143,7 +143,7 @@ export default function Reports() {
 
   return (
     <div className="space-y-4">
-      <SectionHeader icon={BarChart3} title="Reports & Analytics" sub="Computed from your workspace. Model accuracy appears only when evaluation results are loaded." right={<div className="flex flex-wrap gap-2">
+      <SectionHeader icon={BarChart3} accent="#8b5cf6" eyebrow="Workspace analytics" title="Reports & Analytics" sub="Computed from your workspace. Model accuracy appears only when evaluation results are loaded." right={<div className="flex flex-wrap gap-2">
             <Button size="sm" variant="secondary" icon={<Sheet size={13} />} onClick={exportCampaigns}>
               Campaigns CSV
             </Button>

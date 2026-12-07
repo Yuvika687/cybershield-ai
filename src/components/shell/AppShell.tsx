@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { Menu, Moon, Search, Settings2, Sun, UserRound, X } from 'lucide-react'
 import { NAV, isActive } from './nav'
 import { CommandPalette } from './CommandPalette'
+import { CursorFX } from '@/components/fx/CursorFX'
 import { Logo } from '@/components/brand/Logo'
 import { useApp } from '@/store/app'
 import { usePendingApprovals } from '@/store/selectors'
@@ -23,13 +24,12 @@ function NavItems({ onNavigate, vertical }: { onNavigate?: () => void; vertical?
             key={it.to}
             to={it.to}
             onClick={onNavigate}
-            className={cn('relative flex items-center gap-2 whitespace-nowrap rounded-lg text-[13px] font-medium transition-colors', vertical ? 'h-11 px-3' : 'h-9 px-3', active ? 'text-tx' : 'text-tx-3 hover:text-tx-2')}
+            className={cn('relative flex items-center gap-2 whitespace-nowrap rounded-xl text-[13px] font-medium transition-colors', vertical ? 'h-11 px-3' : 'h-9 px-3.5', active ? 'text-tx' : 'text-tx-3 hover:text-tx-2')}
           >
-            {active && <motion.span layoutId={vertical ? 'topnav-active-m' : 'topnav-active'} transition={{ type: 'spring', stiffness: 480, damping: 40 }} className="absolute inset-0 rounded-lg bg-white/[.06] ring-1 ring-inset ring-white/[.08]" />}
+            {active && <motion.span layoutId={vertical ? 'topnav-active-m' : 'topnav-active'} transition={{ type: 'spring', stiffness: 480, damping: 40 }} className="absolute inset-0 rounded-xl bg-[linear-gradient(180deg,rgba(255,255,255,.10),rgba(255,255,255,.03))] shadow-[inset_0_1px_0_rgba(255,255,255,.14),0_0_0_1px_rgba(103,232,249,.22),0_6px_20px_-8px_rgba(34,211,238,.45)] [html:not(.dark)_&]:bg-white [html:not(.dark)_&]:shadow-[0_0_0_1px_rgba(14,127,149,.25),0_4px_14px_-6px_rgba(14,127,149,.35)]" />}
             {vertical && <it.icon size={16} className={cn('relative', active && 'text-cyan')} />}
             <span className="relative">{it.label}</span>
             {it.to === '/response' && pending > 0 && <span className="num relative grid h-[17px] min-w-[17px] place-items-center rounded-full bg-amber px-1 text-[10px] font-bold text-[#1a1004]">{pending}</span>}
-            {active && !vertical && <motion.span layoutId="topnav-line" className="absolute inset-x-3 -bottom-[13px] h-[2px] rounded-full bg-cyan" />}
           </NavLink>
         )
       })}
@@ -86,6 +86,13 @@ export function AppShell() {
   const fullBleed = /^\/graph(\/|$)/.test(loc.pathname)
   const isHome = loc.pathname === '/'
   const sectionKey = '/' + (loc.pathname.split('/')[1] ?? '')
+  const [scrolled, setScrolled] = useState(false)
+  useEffect(() => {
+    const h = () => setScrolled(window.scrollY > 24)
+    h()
+    window.addEventListener('scroll', h, { passive: true })
+    return () => window.removeEventListener('scroll', h)
+  }, [])
 
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
@@ -101,8 +108,16 @@ export function AppShell() {
 
   return (
     <div className={cn('app-bg flex min-h-full flex-col', fullBleed && 'h-full')}>
-      <header className="sticky top-0 z-40 shrink-0 border-b border-line bg-[rgba(6,10,20,.72)] backdrop-blur-xl [html:not(.dark)_&]:bg-white/75">
-        <div className="mx-auto flex h-[60px] max-w-[1600px] items-center gap-4 px-4 lg:px-6">
+      <div className="aurora" aria-hidden>
+        <i />
+        <i />
+        <i />
+        <i />
+      </div>
+      <CursorFX />
+      <motion.div key={loc.pathname} aria-hidden className="route-progress" initial={{ scaleX: 0, opacity: 1 }} animate={{ scaleX: [0, 0.7, 1], opacity: [1, 1, 0] }} transition={{ duration: 0.9, times: [0, 0.5, 1], ease: 'easeOut' }} />
+      <header className={cn('sticky top-0 z-40 shrink-0 px-3 pt-3 lg:px-5', isHome && !scrolled && 'force-dark')}>
+        <div className={cn('mx-auto flex h-[60px] max-w-[1600px] items-center gap-4 rounded-2xl border px-3 transition-[background,border-color,box-shadow] duration-500 lg:px-4', scrolled || !isHome ? 'border-white/10 bg-[rgba(8,13,26,.55)] shadow-[0_20px_50px_-30px_rgba(0,0,0,.9),inset_0_1px_0_rgba(255,255,255,.08)] backdrop-blur-2xl backdrop-saturate-150 [html:not(.dark)_&]:border-white [html:not(.dark)_&]:bg-white/65 [html:not(.dark)_&]:shadow-[0_14px_40px_-24px_rgba(30,50,90,.35)]' : 'border-transparent bg-transparent')}>
           <button className="grid size-9 place-items-center rounded-lg text-tx-2 xl:hidden" onClick={() => setMobile(true)} aria-label="Open menu">
             <Menu size={18} />
           </button>
@@ -141,9 +156,9 @@ export function AppShell() {
         )}
       </AnimatePresence>
 
-      <main className={cn('relative min-h-0 flex-1', fullBleed && 'overflow-hidden')} id="main">
+      <main className={cn('relative z-[2] min-h-0 flex-1', fullBleed && 'overflow-hidden')} id="main">
         <AnimatePresence mode="wait">
-          <motion.div key={sectionKey} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }} transition={{ duration: 0.22, ease: EASE }} className={cn(fullBleed ? 'h-full' : isHome ? '' : 'mx-auto w-full max-w-[1480px] px-4 py-7 lg:px-6')}>
+          <motion.div key={sectionKey} initial={{ opacity: 0, y: 14, filter: 'blur(8px)' }} animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }} exit={{ opacity: 0, y: -6, filter: 'blur(6px)' }} transition={{ duration: 0.32, ease: EASE }} className={cn(fullBleed ? 'h-full' : isHome ? '' : 'mx-auto w-full max-w-[1480px] px-4 py-7 lg:px-6')}>
             <Outlet />
           </motion.div>
         </AnimatePresence>

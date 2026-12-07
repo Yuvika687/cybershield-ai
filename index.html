@@ -7,6 +7,13 @@
     <meta name="theme-color" content="#060910" />
     <meta name="description" content="CyberShield AI — Agentic multimodal fraud and cyber threat intelligence platform. Capstone demonstration." />
     <title>CyberShield AI — Agentic Multimodal Fraud Intelligence</title>
+    <script>
+      /* apply the saved theme before first paint (no dark→light flash) */
+      try {
+        var s = JSON.parse(localStorage.getItem('cybershield.settings.v1') || '{}')
+        if (s.theme === 'light') document.documentElement.classList.remove('dark')
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

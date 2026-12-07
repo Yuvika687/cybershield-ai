@@ -7,6 +7,7 @@ import { DocumentStudio } from '@/components/studio/DocumentStudio'
 import { MOD_COLOR } from '@/lib/theme'
 import { cn } from '@/lib/utils'
 import type { Modality } from '@/domain/types'
+import { PageHero } from '@/components/ui/PageTabs'
 
 const TABS: { m: Modality; label: string; icon: typeof Mail; sub: string }[] = [
   { m: 'voice', label: 'Voice Intelligence', icon: AudioLines, sub: 'Cloned & synthetic speech' },
@@ -20,12 +21,14 @@ export default function DetectionStudio() {
   const m = tab as Modality
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="font-display text-[26px] font-bold tracking-[-0.02em]">Detection Studio</h1>
-          <p className="mt-0.5 text-[13px] text-tx-3">Analyse a call, an email or an identity document.</p>
-        </div>
-        <div className="flex max-w-full overflow-x-auto rounded-2xl border border-line bg-surface/50 p-1" role="tablist">
+      <PageHero
+        icon={TABS.find((t) => t.m === m)!.icon}
+        accent={MOD_COLOR[m]}
+        eyebrow={`Detection Studio · ${TABS.find((t) => t.m === m)!.sub}`}
+        title={TABS.find((t) => t.m === m)!.label}
+        sub="Analyse a call, an email or an identity document. Every file is fingerprinted with SHA-256 before it is checked."
+        right={
+        <div className="flex max-w-full overflow-x-auto rounded-2xl border border-line bg-white/[.03] p-1 backdrop-blur" role="tablist">
           {TABS.map((t) => (
             <NavLink key={t.m} to={`/detect/${t.m}`} role="tab" aria-selected={t.m === m} className={cn('relative flex h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-xl px-3 text-[13px] font-medium transition-colors sm:px-4', t.m === m ? 'text-tx' : 'text-tx-3 hover:text-tx-2')}>
               {t.m === m && <motion.span layoutId="studio-tab" className="absolute inset-0 rounded-xl" style={{ background: `${MOD_COLOR[t.m]}1c`, boxShadow: `inset 0 0 0 1px ${MOD_COLOR[t.m]}55` }} />}
@@ -34,7 +37,8 @@ export default function DetectionStudio() {
             </NavLink>
           ))}
         </div>
-      </div>
+        }
+      />
       <AnimatePresence mode="wait">
         <motion.div key={m} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.2 }}>
           {m === 'voice' ? <VoiceStudio /> : m === 'email' ? <EmailStudio /> : <DocumentStudio />}

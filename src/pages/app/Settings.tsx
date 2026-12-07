@@ -11,6 +11,7 @@ import { API_BASE, API_MODE, API_STREAM, type ConnState } from '@/services/api'
 import { MODALITIES } from '@/domain/types'
 import { C, MOD_COLOR, MOD_LABEL } from '@/lib/theme'
 import { cn, formatDateTime, formatINR } from '@/lib/utils'
+import { PageHero } from '@/components/ui/PageTabs'
 
 const STATE: Record<ConnState, { c: string; l: string }> = { connected: { c: C.ok, l: 'Connected' }, demo: { c: C.info, l: 'Sample mode' }, 'not-configured': { c: C.text3, l: 'Not configured' }, failed: { c: C.critical, l: 'Failed' } }
 
@@ -73,12 +74,11 @@ export default function Settings() {
 
   return (
     <div className="mx-auto max-w-[1120px]">
-      <div className="mb-6 flex items-end justify-between gap-3">
-        <h1 className="font-display text-[26px] font-bold tracking-[-0.02em]">Settings</h1>
+      <PageHero className="mb-6" icon={cur.icon} accent="#22d3ee" eyebrow={`Settings · ${cur.label}`} title="Settings" sub="Profile, appearance, motion, models, risk policies and backend integrations." right={
         <Button variant="ghost" icon={<RotateCcw size={14} />} onClick={() => { resetSettings(); toast.success('Settings restored to defaults') }}>
           Restore defaults
         </Button>
-      </div>
+        } />
       <div className="grid gap-6 md:grid-cols-[230px_minmax(0,1fr)]">
         <nav className="flex gap-1 overflow-x-auto md:flex-col" aria-label="Settings sections">
           {SECTIONS.map((x) => (

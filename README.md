@@ -62,7 +62,7 @@ Every page is reachable from the top navigation. Settings and the profile menu s
 
 | Page | Route | Contents |
 |---|---|---|
-| Home | `/` | Headline and Detection Studio entry; interactive 3D intelligence network (email, voice and document clusters → shared entities → unified fraud intelligence, with hover and stage controls); compact feature previews that open each page |
+| Home | `/` | 3D glass-shield hero (three.js) with the worked example (P* 0.86, ₹1,93,500, Hold); siloed-vs-correlated toggle (Fig. 1); hoverable 3D pipeline stack (Fig. 3); live risk engine with sliders running the real Noisy-OR + Mamdani code; Plan–Act–Verify loop with safety tiers and a one-click Tier 2 approval; live SHA-256 chain you can tamper with and verify; feature explorer |
 | Detection Studio | `/detect/voice\|email\|document` | Each tab opens on one focused intake (upload, optional reference voice or selfie, small **Try a sample**). Choosing a file or sample turns it into a workbench. Voice: waveform with moving playhead, spectrogram, suspicious segments, clone probability, speaker comparison. Email: upload or raw paste, safe preview, interactive highlights, SPF/DKIM/DMARC, sender/domain analysis, entities. Document: document as main visual, scan animation, heat-map overlays, zoom/pan, OCR, MRZ, field validation, face comparison. **Add to investigation** offers a new or an existing investigation |
 | Investigations | `/investigations`, `?view=intel` | Table with search, status filter, sort; **Try sample** loads a labelled sample case; **Create investigation** |
 | Investigation | `/investigations/:id` | Evidence by channel (add more evidence in place, correlation re-runs), related entities, financial risk, correlation preview, timeline, threat intelligence |
@@ -134,7 +134,8 @@ One `World` object holds the campaigns, events, entities, edges, risk, agent run
 
 - React 19, TypeScript (strict), Vite 8, Tailwind CSS v4 design tokens.
 - motion, cytoscape.js (correlation graph), recharts, wavesurfer.js, Radix primitives, cmdk, sonner, zustand, TanStack Query.
-- **Not used: GSAP and three.js.** The hero's pseudo-3D depth and orbit are drawn on a single 2D canvas, and scroll storytelling uses `motion` scroll hooks. That covers the visual brief without a WebGL dependency. It also keeps the bundle smaller, works on low-end GPUs and makes reduced-motion fallbacks easy.
+- **3D and motion layer:** three.js through `@react-three/fiber`, `@react-three/drei` and `@react-three/postprocessing` (bloom) for the home hero: a glass shield with three modality orbits and data packets streaming into one correlated core. It follows the pointer, reacts to hover and click, drifts with scroll, stops rendering when off-screen, and loads as its own lazy chunk on the home page only.
+- **Glass and pointer effects:** frosted-glass panels (`backdrop-filter`) over an animated aurora background, a pointer-following spotlight on every panel (`.spotlight`), a cursor ring and glow (fine pointers only), 3D tilt cards and magnetic buttons (`src/components/fx`). Everything turns static under the app's reduced-motion setting or the OS preference, and the native cursor is never hidden.
 
 ---
 

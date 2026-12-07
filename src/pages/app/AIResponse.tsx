@@ -12,6 +12,7 @@ import { specFromWorld } from '@/domain/world'
 import type { AgentAction, ApprovalRequest } from '@/domain/types'
 import { C, MOD_COLOR } from '@/lib/theme'
 import { cn, formatDateTime, formatINR, formatTime } from '@/lib/utils'
+import { PageHero } from '@/components/ui/PageTabs'
 
 type PS = 'done' | 'active' | 'waiting' | 'pending'
 
@@ -196,26 +197,30 @@ export default function AIResponse() {
 
   return (
     <div className="space-y-5">
-      {/* header */}
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div className="min-w-0">
-          <h1 className="font-display text-[26px] font-bold tracking-[-0.02em]">AI Response</h1>
-          <div className="mt-1 flex flex-wrap items-center gap-3 text-[13px] text-tx-3">
+      <PageHero
+        icon={Bot}
+        accent="#a78bfa"
+        eyebrow="Agentic response · Hypothesise → Plan → Act → Verify"
+        title="AI Response"
+        sub="Watch the agent work through the case. Tier 2 actions never run without your approval."
+        meta={
+          <div className="flex flex-wrap items-center gap-3 text-[13px] text-tx-3">
             <span className="inline-flex items-center gap-2 font-medium" style={{ color: statusColor }}>
               <span className="relative size-2 rounded-full" style={{ background: statusColor }}>
                 {run?.status !== 'complete' && <span className="absolute inset-0 animate-ping rounded-full" style={{ background: statusColor }} />}
               </span>
               {statusLabel}
             </span>
-            {run && <span className="font-mono text-[11.5px]">{run.id} · iteration {run.iteration}</span>}
-            <span className="text-[12px]">Tier 2 actions never run without your approval</span>
+            {run && <span className="rounded-full border border-line bg-white/[.03] px-2.5 py-0.5 font-mono text-[11.5px]">{run.id} · iteration {run.iteration}</span>}
           </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <CampaignPicker />
-          <Button variant="ghost" icon={<RotateCcw size={14} />} onClick={replay}>Replay run</Button>
-        </div>
-      </div>
+        }
+        right={
+          <>
+            <CampaignPicker />
+            <Button variant="ghost" icon={<RotateCcw size={14} />} onClick={replay}>Replay run</Button>
+          </>
+        }
+      />
 
       {/* progress */}
       <div className="h-1.5 overflow-hidden rounded-full bg-surface-3/70">

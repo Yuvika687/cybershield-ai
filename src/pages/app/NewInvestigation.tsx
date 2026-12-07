@@ -15,6 +15,7 @@ import { MODALITIES, type DetectionResult, type Entity, type Modality } from '@/
 import { descriptor, rememberUpload, type UploadedFile } from '@/lib/upload'
 import { C, MOD_COLOR, MOD_LABEL } from '@/lib/theme'
 import { cn, formatINR } from '@/lib/utils'
+import { PageHero } from '@/components/ui/PageTabs'
 
 const STEPS = ['Case details', 'Evidence', 'Review & launch']
 
@@ -146,10 +147,7 @@ export default function NewInvestigation() {
   return (
     <div className="mx-auto max-w-[980px]">
       <button onClick={() => nav('/investigations')} className="mb-3 inline-flex items-center gap-1.5 text-[12.5px] text-tx-3 hover:text-tx"><ArrowLeft size={14} /> Investigations</button>
-      <div className="mb-6">
-        <h1 className="font-display text-[26px] font-bold tracking-[-0.02em]">New investigation</h1>
-        <p className="mt-0.5 text-[13px] text-tx-3">Add the evidence you have. Each file is SHA-256 hashed in your browser first.</p>
-      </div>
+      <PageHero className="mb-6" icon={Rocket} accent="#22d3ee" eyebrow={`Step ${step + 1} of ${STEPS.length}`} title="New investigation" sub="Add the evidence you have. Each file is SHA-256 hashed in your browser first, then scored and correlated." />
       <div className="mb-5 flex items-center gap-2">
         {STEPS.map((s, i) => (
           <div key={s} className="flex flex-1 items-center gap-2">

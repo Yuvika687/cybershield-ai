@@ -17,6 +17,7 @@ import { webCryptoSha256 } from '@/lib/sha256'
 import type { ApprovalRequest, ArtifactKind, LedgerRecord } from '@/domain/types'
 import { C, MOD_COLOR } from '@/lib/theme'
 import { cn, download, formatBytes, formatDateTime, toCSV, truncHash } from '@/lib/utils'
+import { PageHero } from '@/components/ui/PageTabs'
 
 const KIND_COLOR: Record<ArtifactKind, string> = {
   email: MOD_COLOR.email,
@@ -131,18 +132,22 @@ export default function EvidenceVault() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="font-display text-[26px] font-bold tracking-[-0.02em]">Evidence Vault</h1>
-          <p className="mt-0.5 text-[13px] text-tx-3">Every artefact, score, action and decision, hashed and chained.</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
+      <PageHero
+        icon={Fingerprint}
+        accent="#34d3a0"
+        eyebrow="Chain of custody · SHA-256 · append-only"
+        title="Evidence Vault"
+        sub="Every artefact, score, action and decision, hashed and chained. Change one byte and verification catches it."
+        meta={<span className="inline-flex items-center gap-2 rounded-full border border-ok/25 bg-ok/[.06] px-2.5 py-0.5 font-mono text-[11.5px] text-ok">{chain.length} records in chain</span>}
+        right={
+          <>
           <CampaignPicker />
           <Button variant="primary" icon={verifying != null ? <Loader2 size={14} className="animate-spin" /> : <ShieldCheck size={14} />} onClick={runVerify} disabled={verifying != null || !chain.length}>
             {verifying != null ? `Verifying ${verifying + 1}/${chain.length}` : 'Verify integrity'}
           </Button>
-        </div>
-      </div>
+          </>
+        }
+      />
 
       {/* integrity banner */}
       <AnimatePresence>

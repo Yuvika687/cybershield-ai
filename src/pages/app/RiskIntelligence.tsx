@@ -16,7 +16,7 @@ export default function RiskIntelligence() {
   if (!TABS.some((t) => t.k === tab)) return <Navigate to="/risk/assessment" replace />
   return (
     <div className="space-y-4">
-      <SectionHeader icon={Gauge} title="Risk Intelligence" sub="Fused fraud probability, expected loss and the response it justifies." right={<div className="flex flex-wrap items-center gap-2"><RouteTabs base="/risk" tabs={TABS} active={tab} id="risk-tab" />{tab !== 'optimizer' && <CampaignPicker />}</div>} />
+      <SectionHeader icon={Gauge} accent="#f59e57" eyebrow="Noisy-OR fusion · expected loss · fuzzy decision" title="Risk Intelligence" sub="Fused fraud probability, expected loss and the response it justifies." right={<div className="flex flex-wrap items-center gap-2"><RouteTabs base="/risk" tabs={TABS} active={tab} id="risk-tab" />{tab !== 'optimizer' && <CampaignPicker />}</div>} />
       {tab === 'optimizer' ? <OptimizerView /> : <RiskView key={tab} view={tab as 'assessment' | 'whatif'} />}
     </div>
   )
