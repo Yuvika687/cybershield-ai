@@ -728,3 +728,22 @@ html:not(.dark) .tab-pill { background: #fff; box-shadow: 0 0 0 1px rgba(14, 127
 .row-hover:hover { background: linear-gradient(90deg, rgba(34, 211, 238, 0.06), transparent 70%); }
 
 .reduce-motion .border-beam, .reduce-motion .hero-grid, .reduce-motion .icon-orb-ring { animation: none !important; }
+
+/* agent loop: flowing dashes on the active spoke, pulse on a tier waiting for approval */
+@keyframes loop-flow { to { stroke-dashoffset: -4.4; } }
+.loop-flow { animation: loop-flow 0.9s linear infinite; }
+@keyframes tier-wait { 0%, 100% { box-shadow: 0 0 0 0 rgba(244, 86, 107, 0); } 50% { box-shadow: 0 0 0 1px rgba(244, 86, 107, .45), 0 0 34px -8px rgba(244, 86, 107, .55); } }
+.tier-wait { animation: tier-wait 2.4s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .loop-flow, .tier-wait { animation: none; } }
+
+/* engine fusion flow */
+@keyframes ff-spin { to { transform: rotate(360deg); } }
+.ff-spin { transform-box: fill-box; transform-origin: center; animation: ff-spin 14s linear infinite; }
+@keyframes ff-ping { 0% { transform: scale(.9); opacity: .7; } 100% { transform: scale(1.35); opacity: 0; } }
+.ff-ping { transform-box: fill-box; transform-origin: center; animation: ff-ping 2s ease-out infinite; }
+@media (prefers-reduced-motion: reduce) { .ff-spin, .ff-ping { animation: none; } }
+
+/* chain of custody: hash packets travelling between blocks */
+@keyframes chain-packet { 0% { left: 0; opacity: 0; } 15% { opacity: 1; } 85% { opacity: 1; } 100% { left: calc(100% - 6px); opacity: 0; } }
+.chain-packet { animation: chain-packet 1.35s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .chain-packet { animation: none; display: none; } }

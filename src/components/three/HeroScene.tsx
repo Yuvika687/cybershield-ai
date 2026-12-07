@@ -1,32 +1,25 @@
 /* Home hero, rendered in real 3D (three.js via react-three-fiber).
  *
- * A refractive glass shield in a chrome bezel floats in front of a dotted
- * threat-intelligence globe. Attack arcs pulse across the globe, three orbits
- * carry the email / voice / document signals with comet trails, and packets
- * from all three spiral into the correlated core inside the glass — the
- * Cross-Modal Correlation idea from the report, as one object.
+ * A refractive glass shield in a chrome bezel. Three orbits carry the
+ * email / voice / document signals; each periodically sends a packet into
+ * the correlated core inside the glass — the Cross-Modal Correlation idea
+ * from the report, kept deliberately minimal.
  *
  * Interaction: the camera follows the pointer, the shield grows on hover, a
  * click fires a shockwave, and the scene drifts with scroll. Rendering stops
  * off-screen and drops resolution on slow GPUs. */
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
-import { Environment, Float, Lightformer, MeshReflectorMaterial, MeshTransmissionMaterial, PerformanceMonitor, Sparkles, Trail } from '@react-three/drei'
-import { Bloom, ChromaticAberration, EffectComposer, Vignette } from '@react-three/postprocessing'
+import { Environment, Float, Lightformer, PerformanceMonitor, Sparkles, Trail } from '@react-three/drei'
+import { Bloom, EffectComposer, Vignette } from '@react-three/postprocessing'
 import * as THREE from 'three'
 import { MOD_COLOR } from '@/lib/theme'
 
 const CHANNELS = [
-  { key: 'email', label: 'Email', p: 0.7, color: MOD_COLOR.email, r: 2.35, tilt: [1.15, 0.25, 0.2], speed: 0.32 },
-  { key: 'voice', label: 'Voice', p: 0.65, color: MOD_COLOR.voice, r: 2.75, tilt: [1.35, -0.55, -0.1], speed: -0.26 },
-  { key: 'document', label: 'Document', p: 0.6, color: MOD_COLOR.document, r: 3.1, tilt: [1.0, 0.7, 0.35], speed: 0.2 },
+  { key: 'email', label: 'Email', p: 0.7, color: MOD_COLOR.email, r: 1.95, tilt: [1.3, 0.14, 0], speed: 0.24 },
+  { key: 'voice', label: 'Voice', p: 0.65, color: MOD_COLOR.voice, r: 2.25, tilt: [1.3, -0.14, 0], speed: -0.19 },
+  { key: 'document', label: 'Document', p: 0.6, color: MOD_COLOR.document, r: 2.55, tilt: [1.3, 0, 0.16], speed: 0.15 },
 ] as const
-
-/** Deterministic pseudo-random, so the scene looks the same on every load. */
-function prng(seed: number) {
-  let s = seed >>> 0
-  return () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296
-}
 
 /* ------------------------------- shield ------------------------------- */
 function shieldShape() {
@@ -43,31 +36,167 @@ function shieldShape() {
 
 function buildShield() {
   const shape = shieldShape()
-  const glass = new THREE.ExtrudeGeometry(shape, { depth: 0.34, bevelEnabled: true, bevelThickness: 0.14, bevelSize: 0.1, bevelSegments: 12, curveSegments: 64 })
-  glass.computeBoundingBox()
+  const body = new THREE.ExtrudeGeometry(shape, { depth: 0.22, bevelEnabled: true, bevelThickness: 0.08, bevelSize: 0.06, bevelSegments: 10, curveSegments: 96 })
+  body.computeBoundingBox()
   const center = new THREE.Vector3()
-  glass.boundingBox!.getCenter(center)
-  glass.center()
-  // chrome bezel: a tube that follows the outline just outside the glass edge
-  const pts = shape.getSpacedPoints(220).map((p) => new THREE.Vector3((p.x - center.x) * 1.04, (p.y - center.y) * 1.04, 0))
-  const rim = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), 420, 0.055, 18, true)
-  return { glass, rim }
+  body.boundingBox!.getCenter(center)
+  body.center()
+  const pts = (k: number) => shape.getSpacedPoints(240).map((p) => new THREE.Vector2((p.x - center.x) * k, (p.y - center.y) * k))
+  const v3 = (k: number, z: number) => pts(k).map((p) => new THREE.Vector3(p.x, p.y, z))
+  const rim = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(v3(1.035, 0), true), 480, 0.03, 16, true)
+  const halo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(v3(1.12, -0.05), true), 480, 0.008, 8, true)
+  const face = new THREE.ShapeGeometry(new THREE.Shape(pts(0.97)), 64)
+  const inset = new THREE.BufferGeometry().setFromPoints(v3(0.86, 0.22))
+  return { body, rim, halo, face, inset }
+}
+
+/* Face: a soft scan line sweeping down the shield. */
+const FACE_VS = /* glsl */ `
+varying vec2 vP;
+void main() { vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`
+const FACE_FS = /* glsl */ `
+uniform float uTime; uniform float uHover; uniform vec3 uA; uniform vec3 uB;
+varying vec2 vP;
+void main() {
+  float sy = 1.55 - mod(uTime * 0.55, 3.6);
+  float scan = exp(-pow((vP.y - sy) * 5.0, 2.0));
+  float trail = smoothstep(0.0, 0.9, vP.y - sy) * (1.0 - smoothstep(0.0, 0.9, vP.y - sy)) ;
+  float fade = 1.0 - smoothstep(0.3, 1.5, length(vP * vec2(1.0, 0.85)));
+  vec3 col = mix(uA, uB, clamp(vP.y * 0.4 + 0.5, 0.0, 1.0));
+  float alpha = (scan * 0.1 + trail * 0.025) * (0.4 + fade); // hex grid removed: only a soft scan glow remains
+  gl_FragColor = vec4(col * (1.0 + scan * 1.6), alpha);
+}`
+
+/* Rim: two bright pulses of light chasing each other round the edge. */
+const RIM_VS = /* glsl */ `
+varying vec2 vUv;
+void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`
+const RIM_FS = /* glsl */ `
+uniform float uTime; uniform float uHover; uniform vec3 uA; uniform vec3 uB;
+varying vec2 vUv;
+void main() {
+  float u = vUv.x;
+  float c1 = pow(smoothstep(0.75, 1.0, fract(u - uTime * 0.12)), 3.0);
+  float c2 = pow(smoothstep(0.75, 1.0, fract(u - uTime * 0.12 + 0.5)), 3.0);
+  float c = max(c1, c2);
+  vec3 base = mix(uA, uB, 0.5 + 0.5 * sin(u * 6.2831 * 2.0 + uTime * 0.4));
+  vec3 col = base * (0.75 + 0.35 * uHover) + vec3(1.0) * c * 2.2;
+  gl_FragColor = vec4(col, 1.0);
+}`
+
+/** Rotating HUD around the core: segmented arcs + tick ring. */
+function Hud({ reduced }: { reduced: boolean }) {
+  const outer = useRef<THREE.Group>(null)
+  const inner = useRef<THREE.Group>(null)
+  const ticks = useMemo(() => {
+    const pts: THREE.Vector3[] = []
+    for (let i = 0; i < 60; i++) {
+      const a = (i / 60) * Math.PI * 2
+      const l = i % 5 === 0 ? 0.6 : 0.565
+      pts.push(new THREE.Vector3(Math.cos(a) * 0.54, Math.sin(a) * 0.54, 0), new THREE.Vector3(Math.cos(a) * l, Math.sin(a) * l, 0))
+    }
+    return new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: '#67e8f9', transparent: true, opacity: 0.4, toneMapped: false }))
+  }, [])
+  useFrame((_, dt) => {
+    if (reduced) return
+    if (outer.current) outer.current.rotation.z -= dt * 0.25
+    if (inner.current) inner.current.rotation.z += dt * 0.6
+  })
+  const arcs = [
+    [0.1, 1.3],
+    [1.75, 0.9],
+    [3.05, 1.5],
+    [4.9, 0.95],
+  ]
+  return (
+    <group position={[0, 0.02, 0.23]}>
+      <group ref={outer}>
+        <primitive object={ticks} />
+        {arcs.map(([s, l], i) => (
+          <mesh key={i}>
+            <ringGeometry args={[0.47, 0.49, 64, 1, s, l]} />
+            <meshBasicMaterial color={i % 2 ? '#a78bfa' : '#67e8f9'} transparent opacity={0.85} toneMapped={false} side={THREE.DoubleSide} />
+          </mesh>
+        ))}
+      </group>
+      <group ref={inner}>
+        {[0, 1, 2].map((i) => (
+          <mesh key={i}>
+            <ringGeometry args={[0.38, 0.395, 48, 1, (i * Math.PI * 2) / 3, 1.4]} />
+            <meshBasicMaterial color="#e0f7ff" transparent opacity={0.6} toneMapped={false} side={THREE.DoubleSide} />
+          </mesh>
+        ))}
+      </group>
+      <mesh>
+        <circleGeometry args={[0.36, 64]} />
+        <meshBasicMaterial color="#06233a" transparent opacity={0.75} />
+      </mesh>
+    </group>
+  )
+}
+
+/** Glowing padlock at the core of the shield. */
+function Lock({ reduced }: { reduced: boolean }) {
+  const ref = useRef<THREE.Group>(null)
+  const glow = useRef<THREE.MeshBasicMaterial>(null)
+  const body = useMemo(() => {
+    const w = 0.3, h = 0.23, r = 0.05
+    const s = new THREE.Shape()
+    s.moveTo(-w / 2 + r, -h / 2)
+    s.lineTo(w / 2 - r, -h / 2); s.quadraticCurveTo(w / 2, -h / 2, w / 2, -h / 2 + r)
+    s.lineTo(w / 2, h / 2 - r); s.quadraticCurveTo(w / 2, h / 2, w / 2 - r, h / 2)
+    s.lineTo(-w / 2 + r, h / 2); s.quadraticCurveTo(-w / 2, h / 2, -w / 2, h / 2 - r)
+    s.lineTo(-w / 2, -h / 2 + r); s.quadraticCurveTo(-w / 2, -h / 2, -w / 2 + r, -h / 2)
+    const hole = new THREE.Path()
+    hole.absarc(0, 0.025, 0.035, 0, Math.PI * 2, false)
+    s.holes.push(hole)
+    const slot = new THREE.Path()
+    slot.moveTo(-0.014, 0.0); slot.lineTo(0.014, 0.0); slot.lineTo(0.02, -0.07); slot.lineTo(-0.02, -0.07); slot.lineTo(-0.014, 0)
+    s.holes.push(slot)
+    return new THREE.ExtrudeGeometry(s, { depth: 0.05, bevelEnabled: true, bevelSize: 0.008, bevelThickness: 0.008, bevelSegments: 3, curveSegments: 24 })
+  }, [])
+  useFrame((st) => {
+    if (reduced) return
+    const t = st.clock.elapsedTime
+    if (glow.current) glow.current.opacity = 0.25 + Math.sin(t * 2) * 0.12
+    if (ref.current) ref.current.rotation.y = Math.sin(t * 0.8) * 0.25
+  })
+  return (
+    <group ref={ref} position={[0, -0.02, 0.26]}>
+      <mesh position={[0, 0.115, 0.025]}>
+        <torusGeometry args={[0.095, 0.022, 16, 48, Math.PI]} />
+        <meshBasicMaterial color="#a5f3fc" toneMapped={false} />
+      </mesh>
+      {[-0.095, 0.095].map((x) => (
+        <mesh key={x} position={[x, 0.09, 0.025]}>
+          <cylinderGeometry args={[0.022, 0.022, 0.05, 16]} />
+          <meshBasicMaterial color="#a5f3fc" toneMapped={false} />
+        </mesh>
+      ))}
+      <mesh geometry={body} position={[0, -0.05, 0]}>
+        <meshBasicMaterial color="#67e8f9" toneMapped={false} />
+      </mesh>
+      <mesh position={[0, 0, -0.02]}>
+        <circleGeometry args={[0.33, 48]} />
+        <meshBasicMaterial ref={glow} color="#22d3ee" transparent opacity={0.25} toneMapped={false} />
+      </mesh>
+    </group>
+  )
 }
 
 function Shield({ reduced, onPulse }: { reduced: boolean; onPulse: () => void }) {
   const group = useRef<THREE.Group>(null)
-  const core = useRef<THREE.Mesh>(null)
-  const wire = useRef<THREE.Mesh>(null)
   const [hover, setHover] = useState(false)
-  const { glass, rim } = useMemo(() => buildShield(), [])
-  const nodes = useMemo(
-    () => [
-      { pos: new THREE.Vector3(-0.48, 0.42, 0), c: MOD_COLOR.email },
-      { pos: new THREE.Vector3(0.48, 0.42, 0), c: MOD_COLOR.voice },
-      { pos: new THREE.Vector3(0, -0.62, 0), c: MOD_COLOR.document },
-    ],
+  const { body, rim, halo, face, inset } = useMemo(() => buildShield(), [])
+  const faceMat = useMemo(
+    () => new THREE.ShaderMaterial({ vertexShader: FACE_VS, fragmentShader: FACE_FS, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uTime: { value: 0 }, uHover: { value: 0 }, uA: { value: new THREE.Color('#22d3ee') }, uB: { value: new THREE.Color('#818cf8') } } }),
     [],
   )
+  const rimMat = useMemo(
+    () => new THREE.ShaderMaterial({ vertexShader: RIM_VS, fragmentShader: RIM_FS, uniforms: { uTime: { value: 0 }, uHover: { value: 0 }, uA: { value: new THREE.Color('#22d3ee') }, uB: { value: new THREE.Color('#8b5cf6') } } }),
+    [],
+  )
+  const insetLine = useMemo(() => new THREE.LineLoop(inset, new THREE.LineDashedMaterial({ color: '#67e8f9', dashSize: 0.06, gapSize: 0.04, transparent: true, opacity: 0.35, toneMapped: false })).computeLineDistances(), [inset])
   useEffect(() => {
     document.body.style.cursor = hover ? 'pointer' : ''
     return () => void (document.body.style.cursor = '')
@@ -75,185 +204,58 @@ function Shield({ reduced, onPulse }: { reduced: boolean; onPulse: () => void })
   useFrame((st, dt) => {
     const g = group.current
     if (!g) return
-    g.scale.setScalar(THREE.MathUtils.damp(g.scale.x, hover ? 1.07 : 1, 6, dt))
+    const t = reduced ? 2 : st.clock.elapsedTime
+    faceMat.uniforms.uTime.value = t
+    rimMat.uniforms.uTime.value = t
+    const hv = THREE.MathUtils.damp(faceMat.uniforms.uHover.value, hover ? 1 : 0, 6, dt)
+    faceMat.uniforms.uHover.value = hv
+    rimMat.uniforms.uHover.value = hv
+    g.scale.setScalar(THREE.MathUtils.damp(g.scale.x, hover ? 1.05 : 1, 6, dt))
     if (reduced) return
-    const t = st.clock.elapsedTime
-    g.rotation.y = THREE.MathUtils.damp(g.rotation.y, st.pointer.x * 0.6 + Math.sin(t * 0.35) * 0.2, 3, dt)
-    g.rotation.x = THREE.MathUtils.damp(g.rotation.x, -st.pointer.y * 0.32, 3, dt)
-    core.current?.scale.setScalar(1 + Math.sin(t * 2.2) * 0.07 + (hover ? 0.14 : 0))
-    if (wire.current) {
-      wire.current.rotation.x = t * 0.4
-      wire.current.rotation.y = t * 0.55
-    }
+    g.rotation.y = THREE.MathUtils.damp(g.rotation.y, st.pointer.x * 0.45 + Math.sin(t * 0.3) * 0.12, 3, dt)
+    g.rotation.x = THREE.MathUtils.damp(g.rotation.x, -st.pointer.y * 0.22, 3, dt)
   })
   return (
     <group ref={group}>
-      <mesh geometry={glass} onPointerOver={(e) => (e.stopPropagation(), setHover(true))} onPointerOut={() => setHover(false)} onClick={(e) => (e.stopPropagation(), onPulse())}>
-        <MeshTransmissionMaterial
-          backside
-          backsideThickness={0.3}
-          samples={6}
-          resolution={512}
-          transmission={1}
-          thickness={0.55}
-          roughness={0.04}
-          ior={1.42}
-          chromaticAberration={0.12}
-          anisotropy={0.25}
-          distortion={0.18}
-          distortionScale={0.35}
-          temporalDistortion={reduced ? 0 : 0.08}
-          clearcoat={1}
-          clearcoatRoughness={0.04}
-          attenuationDistance={2.2}
-          attenuationColor="#bdf3ff"
-          color="#eefcff"
-          envMapIntensity={1.6}
-        />
+      <mesh geometry={body} onPointerOver={(e) => (e.stopPropagation(), setHover(true))} onPointerOut={() => setHover(false)} onClick={(e) => (e.stopPropagation(), onPulse())}>
+        <meshPhysicalMaterial color="#071426" metalness={0.6} roughness={0.35} clearcoat={0.5} clearcoatRoughness={0.2} envMapIntensity={0.45} transparent opacity={0.94} />
       </mesh>
-      <mesh geometry={rim}>
-        <meshStandardMaterial color={hover ? '#f1fcff' : '#c9dcee'} metalness={1} roughness={0.16} envMapIntensity={2.2} />
+      <mesh geometry={face} position={[0, 0, 0.2]} material={faceMat} />
+      <mesh geometry={rim} material={rimMat} />
+      <mesh geometry={halo}>
+        <meshBasicMaterial color="#67e8f9" transparent opacity={0.25} toneMapped={false} />
       </mesh>
-      {/* glowing core + correlation links inside the glass */}
-      <mesh ref={core}>
-        <icosahedronGeometry args={[0.19, 3]} />
-        <meshStandardMaterial color="#a5f3fc" emissive="#22d3ee" emissiveIntensity={5} toneMapped={false} />
-      </mesh>
-      <mesh ref={wire}>
-        <icosahedronGeometry args={[0.34, 1]} />
-        <meshBasicMaterial color="#67e8f9" wireframe transparent opacity={0.4} toneMapped={false} />
-      </mesh>
-      {nodes.map((n, i) => (
-        <group key={i}>
-          <mesh position={n.pos}>
-            <sphereGeometry args={[0.075, 24, 24]} />
-            <meshStandardMaterial color={n.c} emissive={n.c} emissiveIntensity={4} toneMapped={false} />
-          </mesh>
-          <LinkLine from={n.pos} color={n.c} />
-        </group>
-      ))}
+      <primitive object={insetLine} />
+      <Hud reduced={reduced} />
+      <Lock reduced={reduced} />
     </group>
   )
 }
 
-function LinkLine({ from, color }: { from: THREE.Vector3; color: string }) {
-  const obj = useMemo(() => {
-    const g = new THREE.BufferGeometry().setFromPoints([from, new THREE.Vector3(0, 0, 0)])
-    return new THREE.Line(g, new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.9, toneMapped: false }))
-  }, [from, color])
-  return <primitive object={obj} />
-}
-
-/* ------------------------------- globe ------------------------------- */
-const R = 2.9
-const ATMOSPHERE = {
-  vertexShader: /* glsl */ `
-    varying vec3 vNormal;
-    void main() {
-      vNormal = normalize(normalMatrix * normal);
-      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-    }`,
-  fragmentShader: /* glsl */ `
-    varying vec3 vNormal;
-    void main() {
-      float i = pow(0.62 - dot(vNormal, vec3(0.0, 0.0, 1.0)), 3.0);
-      gl_FragColor = vec4(0.25, 0.78, 1.0, 1.0) * i * 0.9;
-    }`,
-}
-
-/** Smooth pseudo-continents: a few overlapping waves, thresholded. Illustrative, not a real map. */
-function landAt(lat: number, lon: number) {
-  const v = Math.sin(lat * 2.3 + 0.6) * Math.cos(lon * 1.7) + 0.55 * Math.sin(lon * 3.1 + lat * 1.3) + 0.35 * Math.cos(lat * 5.2 - lon * 2.4)
-  return v > 0.32
-}
-
-function buildGlobe() {
-  const N = 9000
-  const pos: number[] = []
-  const land: THREE.Vector3[] = []
-  for (let i = 0; i < N; i++) {
-    const y = 1 - (i / (N - 1)) * 2
-    const r = Math.sqrt(1 - y * y)
-    const th = i * 2.399963
-    const x = Math.cos(th) * r
-    const z = Math.sin(th) * r
-    if (!landAt(Math.asin(y), Math.atan2(z, x))) continue
-    pos.push(x * R, y * R, z * R)
-    if (i % 37 === 0) land.push(new THREE.Vector3(x * R, y * R, z * R))
-  }
-  const points = new THREE.BufferGeometry()
-  points.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
-  const rnd = prng(7)
-  const pick = () => land[Math.floor(rnd() * land.length)]
-  const colors = [MOD_COLOR.email, MOD_COLOR.voice, MOD_COLOR.document, '#22d3ee']
-  const arcs = Array.from({ length: 14 }, (_, i) => {
-    const a = pick()
-    let b = pick()
-    for (let k = 0; k < 8 && a.distanceTo(b) < 2; k++) b = pick()
-    const mid = a.clone().add(b).multiplyScalar(0.5).normalize().multiplyScalar(R + 0.35 + a.distanceTo(b) * 0.28)
-    const curve = new THREE.QuadraticBezierCurve3(a, mid, b)
-    return {
-      curve,
-      geo: new THREE.TubeGeometry(curve, 64, 0.011, 6, false),
-      color: colors[i % 4],
-      speed: 0.18 + rnd() * 0.22,
-      off: rnd(),
-      end: b,
-      quat: new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), b.clone().normalize()),
+/** Faint rotating HUD ring behind the shield. */
+function BackRing({ reduced }: { reduced: boolean }) {
+  const ref = useRef<THREE.Group>(null)
+  const ticks = useMemo(() => {
+    const pts: THREE.Vector3[] = []
+    for (let i = 0; i < 120; i++) {
+      const a = (i / 120) * Math.PI * 2
+      const l = i % 10 === 0 ? 1.98 : 1.93
+      pts.push(new THREE.Vector3(Math.cos(a) * 1.9, Math.sin(a) * 1.9, 0), new THREE.Vector3(Math.cos(a) * l, Math.sin(a) * l, 0))
     }
-  })
-  return { points, arcs }
-}
-
-function Globe({ reduced }: { reduced: boolean }) {
-  const spin = useRef<THREE.Group>(null)
-  const { points, arcs } = useMemo(() => buildGlobe(), [])
-  const heads = useRef<(THREE.Mesh | null)[]>([])
-  const rings = useRef<(THREE.Mesh | null)[]>([])
-  useFrame((st, dt) => {
-    if (!reduced && spin.current) spin.current.rotation.y += dt * 0.05
-    const t = st.clock.elapsedTime
-    arcs.forEach((arc, i) => {
-      const k = reduced ? 0.6 : (t * arc.speed + arc.off) % 1
-      heads.current[i]?.position.copy(arc.curve.getPoint(k))
-      const ring = rings.current[i]
-      if (ring) {
-        ring.scale.setScalar(k > 0.9 ? 1 + (k - 0.9) * 30 : 0.001)
-        ;(ring.material as THREE.MeshBasicMaterial).opacity = k > 0.9 ? 1 - (k - 0.9) * 10 : 0
-      }
-    })
+    return new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: '#4fd1e8', transparent: true, opacity: 0.22, toneMapped: false }))
+  }, [])
+  useFrame((_, dt) => {
+    if (!reduced && ref.current) ref.current.rotation.z += dt * 0.05
   })
   return (
-    <group position={[1.6, 0.6, -8.5]} rotation={[0.35, 0, -0.18]}>
-      <group ref={spin}>
-        <mesh>
-          <sphereGeometry args={[R * 0.985, 64, 64]} />
-          <meshStandardMaterial color="#061226" roughness={0.9} metalness={0.1} transparent opacity={0.92} />
+    <group ref={ref} position={[0, 0, -0.6]}>
+      <primitive object={ticks} />
+      {[0, Math.PI].map((s) => (
+        <mesh key={s}>
+          <ringGeometry args={[1.82, 1.835, 96, 1, s + 0.3, 2.2]} />
+          <meshBasicMaterial color="#67e8f9" transparent opacity={0.3} toneMapped={false} side={THREE.DoubleSide} />
         </mesh>
-        <points geometry={points}>
-          <pointsMaterial size={0.04} color="#7cc8ff" transparent opacity={0.8} sizeAttenuation toneMapped={false} />
-        </points>
-        {arcs.map((arc, i) => (
-          <group key={i}>
-            <mesh geometry={arc.geo}>
-              <meshBasicMaterial color={arc.color} transparent opacity={0.35} toneMapped={false} />
-            </mesh>
-            <mesh ref={(m) => void (heads.current[i] = m)}>
-              <sphereGeometry args={[0.06, 12, 12]} />
-              <meshBasicMaterial color={arc.color} toneMapped={false} />
-            </mesh>
-            {/* impact ripple where the arc lands */}
-            <mesh ref={(m) => void (rings.current[i] = m)} position={arc.end} quaternion={arc.quat}>
-              <ringGeometry args={[0.05, 0.065, 32]} />
-              <meshBasicMaterial color={arc.color} transparent opacity={0} toneMapped={false} side={THREE.DoubleSide} />
-            </mesh>
-          </group>
-        ))}
-      </group>
-      <mesh scale={1.14}>
-        <sphereGeometry args={[R, 64, 64]} />
-        <shaderMaterial args={[ATMOSPHERE]} side={THREE.BackSide} blending={THREE.AdditiveBlending} transparent depthWrite={false} />
-      </mesh>
+      ))}
     </group>
   )
 }
@@ -261,78 +263,51 @@ function Globe({ reduced }: { reduced: boolean }) {
 /* ------------------------------- orbits ------------------------------- */
 function Orbit({ ch, index, reduced, label }: { ch: (typeof CHANNELS)[number]; index: number; reduced: boolean; label: RefObject<HTMLDivElement | null> }) {
   const sig = useRef<THREE.Mesh>(null)
+  const beam = useRef<THREE.Mesh>(null)
   const v = useMemo(() => new THREE.Vector3(), [])
   useFrame((st) => {
     const t = reduced ? 1.2 : st.clock.elapsedTime
     const a = t * ch.speed + index * 2.1
-    sig.current?.position.set(Math.cos(a) * ch.r, Math.sin(a) * ch.r, 0)
+    const x = Math.cos(a) * ch.r
+    const y = Math.sin(a) * ch.r
+    sig.current?.position.set(x, y, 0)
+    // every 4.5 s (staggered per channel) the signal sends a packet into the shield's core
+    const b = beam.current
+    if (b) {
+      const k = reduced ? -1 : ((t + index * 1.5) % 4.5) / 1.2
+      b.visible = k >= 0 && k <= 1
+      if (b.visible) {
+        const e = 1 - (1 - k) * (1 - k)
+        b.position.set(x * (1 - e), y * (1 - e), 0)
+        b.scale.setScalar(1 - e * 0.6)
+      }
+    }
     const el = label.current
     if (sig.current && el) {
       sig.current.getWorldPosition(v).project(st.camera)
-      const x = (v.x * 0.5 + 0.5) * st.size.width
-      const y = (-v.y * 0.5 + 0.5) * st.size.height
-      el.style.transform = `translate3d(${x}px, ${y}px, 0) translate(-50%, -150%)`
+      const px = (v.x * 0.5 + 0.5) * st.size.width
+      const py = (-v.y * 0.5 + 0.5) * st.size.height
+      el.style.transform = `translate3d(${px}px, ${py}px, 0) translate(-50%, -150%)`
       el.style.opacity = v.z < 1 ? '1' : '0'
     }
   })
   return (
     <group rotation={ch.tilt as unknown as THREE.Euler}>
       <mesh>
-        <torusGeometry args={[ch.r, 0.005, 8, 260]} />
-        <meshBasicMaterial color={ch.color} transparent opacity={0.32} toneMapped={false} />
+        <torusGeometry args={[ch.r, 0.004, 8, 260]} />
+        <meshBasicMaterial color={ch.color} transparent opacity={0.22} toneMapped={false} />
       </mesh>
-      <Trail width={0.42} length={5} color={ch.color} attenuation={(w) => w * w * w} decay={1.4}>
+      <Trail width={0.3} length={3} color={ch.color} attenuation={(w) => w * w * w} decay={1.6}>
         <mesh ref={sig}>
-          <sphereGeometry args={[0.065, 24, 24]} />
-          <meshStandardMaterial color={ch.color} emissive={ch.color} emissiveIntensity={6} toneMapped={false} />
+          <sphereGeometry args={[0.07, 24, 24]} />
+          <meshStandardMaterial color={ch.color} emissive={ch.color} emissiveIntensity={5} toneMapped={false} />
         </mesh>
       </Trail>
+      <mesh ref={beam} visible={false}>
+        <sphereGeometry args={[0.045, 16, 16]} />
+        <meshBasicMaterial color={ch.color} toneMapped={false} />
+      </mesh>
     </group>
-  )
-}
-
-function buildPackets(count: number) {
-  const rnd = prng(3)
-  return Array.from({ length: count }, (_, i) => {
-    const ch = CHANNELS[i % 3]
-    return { ch, life: rnd(), speed: 0.06 + rnd() * 0.08, a0: rnd() * Math.PI * 2, tilt: new THREE.Euler(...(ch.tilt as unknown as [number, number, number])) }
-  })
-}
-
-/** Data packets spiralling from the three orbits into the core. */
-function Packets({ reduced, count = 160 }: { reduced: boolean; count?: number }) {
-  const mesh = useRef<THREE.InstancedMesh>(null)
-  const data = useRef(buildPackets(count))
-  const dummy = useMemo(() => new THREE.Object3D(), [])
-  const v = useMemo(() => new THREE.Vector3(), [])
-  useEffect(() => {
-    const m = mesh.current
-    if (!m) return
-    const col = new THREE.Color()
-    data.current.forEach((d, i) => m.setColorAt(i, col.set(d.ch.color).multiplyScalar(2.4)))
-    if (m.instanceColor) m.instanceColor.needsUpdate = true
-  }, [])
-  useFrame((_, dt) => {
-    const m = mesh.current
-    if (!m) return
-    data.current.forEach((d, i) => {
-      if (!reduced) d.life = (d.life + dt * d.speed) % 1
-      const k = d.life
-      const r = d.ch.r * (1 - k) ** 1.6
-      const a = d.a0 + k * 5.5
-      v.set(Math.cos(a) * r, Math.sin(a) * r, 0).applyEuler(d.tilt)
-      dummy.position.copy(v)
-      dummy.scale.setScalar(0.02 * (0.4 + (1 - k)) * (k > 0.96 ? (1 - k) * 25 : 1))
-      dummy.updateMatrix()
-      m.setMatrixAt(i, dummy.matrix)
-    })
-    m.instanceMatrix.needsUpdate = true
-  })
-  return (
-    <instancedMesh ref={mesh} args={[undefined, undefined, count]}>
-      <sphereGeometry args={[1, 10, 10]} />
-      <meshBasicMaterial toneMapped={false} />
-    </instancedMesh>
   )
 }
 
@@ -361,15 +336,6 @@ function Shockwave({ trigger }: { trigger: number }) {
   )
 }
 
-function Floor() {
-  return (
-    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -2.55, 0]}>
-      <planeGeometry args={[40, 40]} />
-      <MeshReflectorMaterial blur={[320, 90]} resolution={512} mixBlur={1} mixStrength={22} roughness={1} depthScale={1.1} minDepthThreshold={0.4} maxDepthThreshold={1.4} color="#060b17" metalness={0.65} mirror={0.6} />
-    </mesh>
-  )
-}
-
 function Rig({ reduced }: { reduced: boolean }) {
   const scroll = useRef(0)
   useEffect(() => {
@@ -385,14 +351,13 @@ function Rig({ reduced }: { reduced: boolean }) {
     const py = reduced ? 0 : st.pointer.y * 0.35
     c.position.x = THREE.MathUtils.damp(c.position.x, px, 2.5, dt)
     c.position.y = THREE.MathUtils.damp(c.position.y, 0.35 + py + k * 1.4, 2.5, dt)
-    const base = st.size.width < st.size.height ? 10.5 : 8.4 // portrait screens need a wider view
+    const base = st.size.width < st.size.height ? 10 : 7.8 // portrait screens need a wider view
     c.position.z = THREE.MathUtils.damp(c.position.z, base + k * 3, 2.5, dt)
     c.lookAt(0, k * 0.6, 0)
   })
   return null
 }
 
-const CA_OFFSET = new THREE.Vector2(0.0005, 0.0005)
 
 /** Calls onReady after the first frames have rendered (shaders compiled), for a clean fade-in. */
 function Ready({ onReady }: { onReady: () => void }) {
@@ -422,20 +387,17 @@ function Scene({ reduced, labels, onReady }: { reduced: boolean; labels: RefObje
         <Lightformer form="rect" intensity={1.5} color="#3b82f6" position={[0, -4, 2]} rotation-x={-Math.PI / 2} scale={[10, 3, 1]} />
       </Environment>
       <Rig reduced={reduced} />
-      <Globe reduced={reduced} />
-      <Float speed={reduced ? 0 : 1.3} rotationIntensity={reduced ? 0 : 0.2} floatIntensity={reduced ? 0 : 0.5}>
+      <Float speed={reduced ? 0 : 1} rotationIntensity={0} floatIntensity={reduced ? 0 : 0.35}>
+        <BackRing reduced={reduced} />
         <Shield reduced={reduced} onPulse={() => setPulse((p) => p + 1)} />
         <Shockwave trigger={pulse} />
       </Float>
       {CHANNELS.map((c, i) => (
         <Orbit key={c.key} ch={c} index={i} reduced={reduced} label={labels[i]} />
       ))}
-      <Packets reduced={reduced} />
-      <Floor />
-      <Sparkles count={140} scale={[18, 10, 10]} size={1.4} speed={reduced ? 0 : 0.22} color="#9fdcff" opacity={0.5} />
-      <EffectComposer multisampling={0}>
-        <Bloom mipmapBlur intensity={1.05} luminanceThreshold={0.6} luminanceSmoothing={0.22} />
-        <ChromaticAberration offset={CA_OFFSET} radialModulation={false} modulationOffset={0} />
+      <Sparkles count={36} scale={[14, 8, 8]} size={1.1} speed={reduced ? 0 : 0.15} color="#9fdcff" opacity={0.3} />
+      <EffectComposer multisampling={8}>
+        <Bloom mipmapBlur intensity={0.55} luminanceThreshold={0.75} luminanceSmoothing={0.22} />
         <Vignette eskil={false} offset={0.22} darkness={0.75} />
       </EffectComposer>
     </>
@@ -445,7 +407,7 @@ function Scene({ reduced, labels, onReady }: { reduced: boolean; labels: RefObje
 export default function HeroScene({ reduced = false, className }: { reduced?: boolean; className?: string }) {
   const wrap = useRef<HTMLDivElement>(null)
   const [visible, setVisible] = useState(true)
-  const [dpr, setDpr] = useState(1.6)
+  const [dpr, setDpr] = useState(2)
   const [ready, setReady] = useState(false)
   const l0 = useRef<HTMLDivElement>(null)
   const l1 = useRef<HTMLDivElement>(null)
@@ -465,9 +427,9 @@ export default function HeroScene({ reduced = false, className }: { reduced?: bo
         frameloop={visible ? 'always' : 'never'}
         camera={{ position: [0, 0.35, 8.4], fov: 42 }}
         gl={{ antialias: true, powerPreference: 'high-performance', alpha: false }}
-        aria-label="3D scene: a glass shield in front of a threat-intelligence globe; email, voice and document signals orbit and stream into one correlated core. Click the shield to pulse."
+        aria-label="3D scene: a glass shield; email, voice and document signals orbit it and stream into one correlated core. Click the shield to pulse."
       >
-        <PerformanceMonitor onDecline={() => setDpr(1)} onIncline={() => setDpr(1.6)} />
+        <PerformanceMonitor onDecline={() => setDpr(1)} onIncline={() => setDpr(2)} />
         <Scene reduced={reduced} labels={labels} onReady={() => setReady(true)} />
       </Canvas>
       {CHANNELS.map((c, i) => (
